@@ -251,6 +251,7 @@ class BleL2CapSender(private val context: Context) {
                         // Wait for L2CAP connection
                         var waitCount = 0
                         while (!isL2capConnected && waitCount < 50) {
+                            Log.d(TAG, "- thread sleeping -")
                             Thread.sleep(100)
                             waitCount++
                         }

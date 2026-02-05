@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.ParcelUuid
 import android.util.Log
 import androidx.core.app.ActivityCompat
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.UUID
 
@@ -183,6 +184,9 @@ class BleL2CapReceiver(private val context: Context) {
         @SuppressLint("MissingPermission")
         override fun onConnectionStateChange(gatt: BluetoothGatt?, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                Log.d(TAG, "GATT Connected. Requesting High Priority & MTU...")
+                gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                gatt?.requestMtu(517)
                 Log.d(TAG, "Connected to GATT server")
                 callback?.onDeviceConnected(gatt?.device!!)
 
@@ -299,39 +303,53 @@ class BleL2CapReceiver(private val context: Context) {
                 socket = device.createInsecureL2capChannel(psm)
                 socket.connect()
 
-                Log.d(TAG, "Connected to L2CAP channel, starting to read data...")
                 inputStream = socket.inputStream
-
-                // Read data with larger buffer for better L2CAP performance
-                val buffer = ByteArray(65536) // 64KB buffer to match sender chunk size
-                val receivedData = mutableListOf<Byte>()
+                // FIX: Use ByteArrayOutputStream instead of MutableList<Byte>
+                val outputStream = ByteArrayOutputStream()
+                val buffer = ByteArray(32768) // 32KB buffer
                 var bytesRead: Int
-                var totalBytesRead = 0
 
-                // Keep reading until we get -1 (end of stream)
-                while (true) {
-                    bytesRead = inputStream.read(buffer)
-
-                    if (bytesRead == -1) {
-                        Log.d(TAG, "End of stream reached")
-                        break
-                    }
-
+                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                     if (bytesRead > 0) {
-                        for (i in 0 until bytesRead) {
-                            receivedData.add(buffer[i])
-                        }
-                        totalBytesRead += bytesRead
-                        callback?.onDataReceiveProgress(receivedData.size)
-                        if (totalBytesRead % (100 * 1024) == 0 || bytesRead < buffer.size) {
-                            Log.d(TAG, "Read $bytesRead bytes, total: ${receivedData.size} bytes so far")
-                        }
+                        // FAST: No boxing, no byte-by-byte loops
+                        outputStream.write(buffer, 0, bytesRead)
+                        callback?.onDataReceiveProgress(outputStream.size())
                     }
                 }
 
-                val finalData = receivedData.toByteArray()
-                Log.d(TAG, "Data receive completed: ${finalData.size} bytes")
-                callback?.onDataReceiveCompleted(finalData)
+//                Log.d(TAG, "Connected to L2CAP channel, starting to read data...")
+//                inputStream = socket.inputStream
+//
+//                // Read data with larger buffer for better L2CAP performance
+//                val buffer = ByteArray(65536) // 64KB buffer to match sender chunk size
+//                val receivedData = mutableListOf<Byte>()
+//                var bytesRead: Int
+//                var totalBytesRead = 0
+//
+//                // Keep reading until we get -1 (end of stream)
+//                while (true) {
+//                    bytesRead = inputStream.read(buffer)
+//
+//                    if (bytesRead == -1) {
+//                        Log.d(TAG, "End of stream reached")
+//                        break
+//                    }
+//
+//                    if (bytesRead > 0) {
+//                        for (i in 0 until bytesRead) {
+//                            receivedData.add(buffer[i])
+//                        }
+//                        totalBytesRead += bytesRead
+//                        callback?.onDataReceiveProgress(receivedData.size)
+//                        if (totalBytesRead % (100 * 1024) == 0 || bytesRead < buffer.size) {
+//                            Log.d(TAG, "Read $bytesRead bytes, total: ${receivedData.size} bytes so far")
+//                        }
+//                    }
+//                }
+//
+//                val finalData = receivedData.toByteArray()
+//                Log.d(TAG, "Data receive completed: ${finalData.size} bytes")
+//                callback?.onDataReceiveCompleted(finalData)
 
             } catch (e: Exception) {
                 Log.e(TAG, "Error receiving data", e)
