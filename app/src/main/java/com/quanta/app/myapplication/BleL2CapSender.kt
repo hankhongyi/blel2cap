@@ -250,9 +250,9 @@ class BleL2CapSender(private val context: Context) {
                     thread {
                         // Wait for L2CAP connection
                         var waitCount = 0
-                        while (!isL2capConnected && waitCount < 50) {
+                        while (!isL2capConnected && waitCount < 10) {
                             Log.d(TAG, "- thread sleeping -")
-                            Thread.sleep(100)
+                            Thread.sleep(1000)
                             waitCount++
                         }
 
@@ -358,7 +358,7 @@ class BleL2CapSender(private val context: Context) {
                 .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
                 .setConnectable(true)
                 .setTimeout(0)
-                .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+                .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM)
                 .build()
 
             val advertiseData = AdvertiseData.Builder()
